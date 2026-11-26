@@ -91,6 +91,11 @@ test('ingesta IoT, dedupe de llegada y revocación contra PostgreSQL', { skip: !
       method: 'POST', cookie: conductor.cookie, csrf: conductor.csrf, body: {}
     })).status, 201);
 
+    // Recién iniciado y sin ninguna lectura: no debe inventarse una posición en (0, 0)
+    const sinPosicion = await pedir(`/api/live/rides/${rideId}`, { cookie: pasajero.cookie });
+    assert.equal(sinPosicion.datos.position, null);
+    assert.equal(sinPosicion.datos.live.fresh, false);
+
     const dispositivo = await pedir(`/api/live/rides/${rideId}/device`, {
       method: 'POST', cookie: conductor.cookie, csrf: conductor.csrf, body: { label: 'ESP32 prueba' }
     });
