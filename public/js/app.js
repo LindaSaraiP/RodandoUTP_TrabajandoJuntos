@@ -230,7 +230,34 @@ function openPublish() {
   requestAnimationFrame(() => {
     ensurePublishMap();
     state.publishMap?.invalidateSize();
+    useCurrentLocation({ auto: true });
   });
+}
+/** Pone el origen y el punto de encuentro en la ubicación actual del GPS (solo si el viaje sale de la casa hacia la UTP). */
+async function useCurrentLocation({ auto = false } = {}) {
+  const status = els.publishMapStatus;
+  if (auto && (els.publishDirection.value !== 'to_utp' || $('#originLat').value)) return;
+  if (!('geolocation' in navigator)) { if (!auto) status.textContent = 'Este navegador no ofrece geolocalización.'; return; }
+  status.textContent = 'Obteniendo tu ubicación actual...';
+  navigator.geolocation.getCurrentPosition(async position => {
+    if (auto && $('#originLat').value) return;
+    const latlng = { lat: position.coords.latitude, lng: position.coords.longitude };
+    let place = '';
+    try {
+      const params = new URLSearchParams({ format: 'jsonv2', zoom: '16', lat: latlng.lat, lon: latlng.lng, 'accept-language': 'es' });
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
+      const a = res.ok ? (await res.json()).address || {} : {};
+      place = a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.city_district || a.city || '';
+    } catch { /* sin nombre de lugar: se usa un texto genérico */ }
+    const name = place.slice(0, 60);
+    if (!els.publishOrigin.value.trim() || els.publishOrigin.value.trim() === 'UTP' || !auto) els.publishOrigin.value = name || 'Mi ubicación actual';
+    if (!els.publishPickup.value.trim() || !auto) els.publishPickup.value = name ? `Punto de encuentro en ${name}` : 'Mi ubicación actual';
+    placePublishMarker('pickup', latlng, 'Punto de encuentro', false);
+    placePublishMarker('origin', latlng, name || 'Mi ubicación actual');
+    status.textContent = `Usamos tu GPS (precisión ${Math.round(position.coords.accuracy)} m). Arrastra el marcador si quieres corregirlo.`;
+  }, () => {
+    status.textContent = 'No se concedió la ubicación. Marca el origen en el mapa o pulsa «Usar mi ubicación».';
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 function applyDirectionDefaults() {
   const direction = els.publishDirection.value;
@@ -1191,6 +1218,7 @@ els.logoutBtn.addEventListener('click', async () => {
   state.user = null; els.accountModal.close(); await refreshEverything(); toast('Sesión cerrada.');
 });
 [els.publishBtn, els.publishNavBtn, els.publishBtnDashboard].forEach(btn => btn && btn.addEventListener('click', openPublish));
+$('#useGpsBtn')?.addEventListener('click', () => useCurrentLocation());
 els.routeTypeSelect.addEventListener('change', updateConnectionField);
 els.publishDirection.addEventListener('change', applyDirectionDefaults);
 $$('[data-close]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.close()));
