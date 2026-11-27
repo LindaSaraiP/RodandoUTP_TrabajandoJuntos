@@ -21,9 +21,10 @@ RodandoUTP GreenShare 7.0 es una sola PWA. GreenShare aporta la interfaz y el mo
 | Motor de sugerencias | `Villegas0117/RodandoUTP` | “IA simulada”: grafo/reglas y datos de demostración | Portado conceptualmente a Node.js; ahora puntúa viajes reales de PostgreSQL |
 | Chat flotante | Villegas0117 | No era un chat integrado a GreenShare | Creado como componente flotante GreenShare |
 | PostgreSQL/Neon | Los tres | Modelos y autenticaciones incompatibles | Se conserva un solo esquema GreenShare y se agregan tres tablas en vivo |
-| PWA/offline | Los tres | Service Workers distintos | Se conserva un único Service Worker 7.0; la sola excepción es una caché local de la última posición, sin `/api` |
+| PWA/offline | Los tres | Service Workers distintos | Se conserva un único Service Worker 7.1; la sola excepción es una caché local de la última posición, sin `/api` |
 | Rastreadores IoT | Nuevo | No existía | Token por viaje, `Authorization: Device <token>`, hash SHA-256 y simulador sin hardware |
 | Aviso "ya te espero" | Propuesta original | No existía | Aviso deduplicado en `live_arrival_notices` y notificación al conductor |
+| Suscripciones y pasarela | `RodandoUTP-GreenShare` | Rodando Plus con pago simulado, recibo y correo opcional | Adaptado a `lib/memberships.js`, tabla `memberships` y precios económicos ($39/$99) en la sección final |
 
 ## Decisiones principales
 

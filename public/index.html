@@ -9,9 +9,10 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/img/icon-192.png" />
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="/css/styles.css?v=7.0.0" />
+  <link rel="stylesheet" href="/css/styles.css?v=7.1.0" />
   <link rel="stylesheet" href="/css/live.css?v=7.1.0" />
-  <link rel="stylesheet" href="/css/assistant.css?v=7.0.0" />
+  <link rel="stylesheet" href="/css/assistant.css?v=7.1.0" />
+  <link rel="stylesheet" href="/css/plus.css?v=7.1.0" />
 </head>
 <body>
   <div class="page-glow glow-1"></div>
@@ -30,6 +31,7 @@
         <a href="#impacto">Impacto ecológico</a>
         <a href="#parking">Rodando Parking</a>
         <a href="#ecorodando">EcoRodando</a>
+        <a href="#planes">Planes</a>
         <button class="pill-btn outline" type="button" id="notificationsNav" hidden>Avisos<span id="notificationUnread" hidden></span></button>
         <a href="#adminPanel" id="adminLink" hidden>Administración</a>
         <button class="pill-btn outline" id="installBtn" hidden>Instalar PWA</button>
@@ -526,6 +528,25 @@
         </article>
       </div>
     </section>
+
+    <section class="container section" id="planes">
+      <div class="plus-head">
+        <span class="eyebrow">Membresía</span>
+        <h2>Planes Rodando Plus</h2>
+        <p class="helper">Usar Rodando UTP siempre es gratis. Plus es una suscripción económica del proyecto universitario: la pasarela es simulada, no se realiza ningún cargo ni se guarda una tarjeta real.</p>
+      </div>
+      <div class="plus-status" id="plusStatus" hidden></div>
+      <div class="plus-grid">
+        <article class="card plus-plan"><h3>Básico</h3><div class="plus-price">$0 <small>siempre</small></div>
+          <ul><li>Buscar y reservar viajes</li><li>Publicar tu ruta</li><li>EcoPuntos y Rodando Parking</li></ul><a class="pill-btn outline" href="#viajes">Usar gratis</a></article>
+        <article class="card plus-plan featured"><h3>Plus Mensual</h3><div class="plus-price">$39 <small>/ 30 días</small></div>
+          <ul><li>Todo lo de Básico</li><li>Insignia Plus en tu perfil</li><li>Recibo de compra verificable</li></ul><button class="pill-btn solid" type="button" data-plus-plan="plus-mensual">Obtener Plus · $39</button></article>
+        <article class="card plus-plan"><h3>Plus Cuatrimestral</h3><div class="plus-price">$99 <small>/ 120 días</small></div>
+          <ul><li>Todo lo de Plus Mensual</li><li>Ahorras $57 al cuatrimestre</li><li>Ideal para todo el semestre</li></ul><button class="pill-btn solid" type="button" data-plus-plan="plus-cuatrimestral">Obtener Plus · $99</button></article>
+      </div>
+      <p class="helper small">Pago simulado con fines académicos: escribe cualquier número de 16 dígitos, solo se conservan los últimos 4 para el recibo. Sin validez fiscal.</p>
+      <dialog class="plus-modal" id="plusModal" aria-label="Pasarela de pago de Rodando Plus"><div id="plusModalBody"></div></dialog>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -539,6 +560,7 @@
         <a href="#viajes">Buscar viaje</a>
         <a href="#parking">Rodando Parking</a>
         <a href="#ecorodando">EcoRodando</a>
+        <a href="#planes">Planes Rodando Plus</a>
       </div>
       <div>
         <strong>Tecnologías</strong>
@@ -692,11 +714,12 @@
   </aside>
 
   <script src="/vendor/leaflet/leaflet.js?v=1.9.4" defer></script>
-  <script src="/js/qr.js?v=7.0.0" defer></script>
-  <script src="/js/notifications.js?v=7.0.0" defer></script>
-  <script src="/js/app.js?v=7.0.0" defer></script>
+  <script src="/js/qr.js?v=7.1.0" defer></script>
+  <script src="/js/notifications.js?v=7.1.0" defer></script>
+  <script src="/js/app.js?v=7.1.0" defer></script>
   <script src="/js/live-map.js?v=7.1.0" defer></script>
   <script src="/js/live.js?v=7.1.0" defer></script>
-  <script src="/js/assistant.js?v=7.0.0" defer></script>
+  <script src="/js/assistant.js?v=7.1.0" defer></script>
+  <script src="/js/plus.js?v=7.1.0" defer></script>
 </body>
 </html>

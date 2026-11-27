@@ -193,3 +193,21 @@ CREATE TABLE IF NOT EXISTS live_proximity_notices (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (ride_id, user_id, proximity_code)
 );
+
+-- Rodando Plus: pasarela de pago simplificada. Solo se guardan los últimos 4 dígitos,
+-- nunca un número completo ni datos de una tarjeta real.
+CREATE TABLE IF NOT EXISTS memberships (
+  id BIGSERIAL PRIMARY KEY,
+  folio VARCHAR(20) UNIQUE NOT NULL,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan VARCHAR(40) NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+  card_last4 CHAR(4) NOT NULL,
+  receipt_token TEXT UNIQUE NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled','expired')),
+  email_status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (email_status IN ('pending','sent','error')),
+  starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_memberships_one_active ON memberships(user_id) WHERE status='active';
+CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id, id DESC);

@@ -1,6 +1,6 @@
 # Pruebas de integración
 
-Fecha de última ejecución local: **17 de noviembre de 2026**.
+Fecha de última ejecución local: **26 de noviembre de 2026** (incluye el seguimiento IoT y la pasarela de pagos simulada 7.1).
 
 ## Resultados ejecutados
 
@@ -13,11 +13,12 @@ Fecha de última ejecución local: **17 de noviembre de 2026**.
 | Leyenda/colores, ruta, señal antigua y controles nuevos | `npm test` | 7 aprobadas |
 | Token IoT, validación de ingesta y simulador | `npm test` | 5 aprobadas |
 | Ingesta IoT, dedupe de llegada y revocación en BD | `IOT_DB_TEST=1 DATABASE_URL=… npm test` | 1 aprobada |
+| Pasarela, planes económicos, recibo y sesión | `npm test` | 6 aprobadas |
 | Dependencias | `npm audit` | 0 vulnerabilidades conocidas |
 | Revisión visual estática (1000×700) | Chromium con datos locales no persistentes | Sin desbordamiento horizontal ni errores de consola |
 | Lighthouse visual | Chromium | Accesibilidad 1.00; Best Practices 1.00; SEO 1.00 |
 
-Resultado automatizado sin base: **24/24 pruebas aprobadas, 1 omitida por falta de `IOT_DB_TEST`**. Con base local PostgreSQL: **25/25 aprobadas**.
+Resultado automatizado sin base: **30/30 pruebas aprobadas, 1 omitida por falta de `IOT_DB_TEST`**. Con base local PostgreSQL: **31/31 aprobadas** (incluye IoT y la pasarela de Rodando Plus).
 
 ## Cobertura de `npm test`
 
@@ -29,7 +30,7 @@ Resultado automatizado sin base: **24/24 pruebas aprobadas, 1 omitida por falta 
 - Colores verde, amarillo, naranja y rojo.
 - ETA con velocidad GPS o respaldo conservador.
 - Manifest instalable e iconos 192/512.
-- Service Worker 7.0 con módulos integrados.
+- Service Worker 7.1 con módulos integrados y app shell de la pasarela.
 - Exclusión total de `/api/` del caché.
 - Una sola interfaz/manifest y ausencia de historial GPS.
 - Presencia del bloqueo `FOR UPDATE` para aceptación concurrente.
@@ -37,6 +38,7 @@ Resultado automatizado sin base: **24/24 pruebas aprobadas, 1 omitida por falta 
 - Rechazo de coordenadas fuera de rango y de precisión GPS mayor a 100 m.
 - Migraciones `008` y `009` idempotentes, sin `DROP`, con `UNIQUE (ride_id, user_id, code)`.
 - Service Worker conserva `rodando-live-v1` y sigue excluyendo `/api/`.
+- Planes de $39 y $99, vista sin datos sensibles, recibo "pago simulado", creación atómica, rechazo de membresía duplicada y recibo sin caché.
 
 ## Prueba PostgreSQL/HTTP/WebSocket preparada
 
@@ -54,7 +56,8 @@ Resultado automatizado sin base: **24/24 pruebas aprobadas, 1 omitida por falta 
 10. solicitud durante recorrido, aceptación y consumo del último asiento;
 11. suscripción WebSocket usando cookie de sesión;
 12. cancelación, invalidación del pase y borrado GPS;
-13. PWA y recursos 7.0.
+13. PWA y recursos 7.1.
+14. Compra simulada de Rodando Plus, recibo y cancelación con la cuenta demo.
 
 Ejecución:
 
@@ -91,6 +94,8 @@ El primer análisis detectó contraste insuficiente en el aviso inferior del asi
 | Instalación PWA manual | Requiere servidor HTTPS o localhost activo | Revisar Application/Manifest/Service Worker en navegador |
 | Responsive en teléfono real | Solo se revisó Chromium a 1000×700 | Probar 360, 768 y 1280 px con DevTools |
 | Groq opcional | No se configuró clave ni se autorizó consumo externo | Probar con límite bajo en una cuenta gratuita autorizada |
+| Correo del recibo | No hay SMTP configurado y Render Free bloquea puertos SMTP | Configurar SMTP_USER/SMTP_PASS en un plan que permita SMTP |
+| Cobro con proveedor real | Fuera de alcance: la pasarela es simulada por decisión académica | Integrar Stripe/Mercado Pago con credenciales y webhooks si se solicita |
 
 Estas funciones no se marcan como verificadas end-to-end hasta completar la prueba con infraestructura. El fallback determinista sí fue probado y no necesita Groq.
 

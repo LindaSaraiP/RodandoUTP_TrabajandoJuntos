@@ -9,6 +9,7 @@ const { createPushService } = require('./push-notifications');
 const { buildParkingPassPdf } = require('./parking-pass-pdf');
 const { createRecommendationService } = require('./lib/recommendations');
 const { createLiveTracking } = require('./lib/live-tracking');
+const { createMemberships } = require('./lib/memberships');
 
 const ROOT = __dirname;
 const PUBLIC_ROOT = path.join(ROOT, 'public');
@@ -16,7 +17,7 @@ const PORT = Number(process.env.PORT || 3000);
 const PROD = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 7;
 const MAX_BODY = 256 * 1024;
-const APP_VERSION = '7.0.0-integrated-live-assistant';
+const APP_VERSION = '7.1.0-plans-and-payments';
 const ALLOWED_DOMAINS = ['utpuebla.edu.mx', 'alumno.utpuebla.edu.mx'];
 const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || 'admin@utpuebla.edu.mx').trim().toLowerCase();
 const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || (PROD ? '' : 'RodandoEco2026'));
@@ -199,6 +200,7 @@ function requireCsrf(req, res, session) {
   return true;
 }
 
+const memberships = createMemberships({ pool, requireAuth, requireCsrf, json, readBody, rateLimit, randomToken, appBaseUrl, errorWithStatus });
 const pushService = createPushService({ pool, requireAuth, requireAdmin, requireCsrf, json, readBody, rateLimit });
 let recommendationService;
 let liveTracking;
@@ -397,6 +399,7 @@ async function handleApi(req, res, url, ip) {
   const method = req.method, pathname = url.pathname;
   if (await pushService.handle(req, res, url, ip)) return;
   if (await liveTracking.handle(req, res, url, ip)) return;
+  if (await memberships.handle(req, res, url, ip)) return;
   if (method === 'GET' && pathname === '/api/health') {
     await pool.query('SELECT 1');
     return json(res, 200, { ok: true, version: APP_VERSION, time: nowIso(), database: 'postgresql' });

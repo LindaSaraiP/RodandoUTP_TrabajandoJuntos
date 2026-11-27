@@ -1,19 +1,21 @@
-const VERSION = '7.0.0';
+const VERSION = '7.1.0';
 const CACHE = `rodando-utp-greenshare-v${VERSION}`;
 const LIVE_CACHE = 'rodando-live-v1';
 const APP_SHELL = [
   '/',
   '/index.html',
-  '/css/styles.css?v=7.0.0',
+  '/css/styles.css?v=7.1.0',
   '/css/live.css?v=7.1.0',
-  '/css/assistant.css?v=7.0.0',
-  '/js/app.js?v=7.0.0',
+  '/css/assistant.css?v=7.1.0',
+  '/css/plus.css?v=7.1.0',
+  '/js/app.js?v=7.1.0',
   '/js/live-map.js?v=7.1.0',
   '/js/live.js?v=7.1.0',
-  '/js/assistant.js?v=7.0.0',
-  '/js/notifications.js?v=7.0.0',
-  '/js/qr.js?v=7.0.0',
-  '/js/verificar-pase.js?v=7.0.0',
+  '/js/assistant.js?v=7.1.0',
+  '/js/plus.js?v=7.1.0',
+  '/js/notifications.js?v=7.1.0',
+  '/js/qr.js?v=7.1.0',
+  '/js/verificar-pase.js?v=7.1.0',
   '/verificar-pase.html',
   '/manifest.webmanifest',
   '/vendor/leaflet/leaflet.css',

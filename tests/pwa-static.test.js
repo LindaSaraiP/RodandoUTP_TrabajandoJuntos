@@ -16,11 +16,14 @@ test('manifest PWA válido y con acceso al seguimiento', () => {
   assert.ok(manifest.shortcuts.some(shortcut => shortcut.url === '/#seguimiento'));
 });
 
-test('service worker precachea la app 7.0 y excluye toda API privada', () => {
+test('service worker precachea la app 7.1 y excluye toda API privada', () => {
   const sw = read('public/service-worker.js');
-  assert.match(sw, /const VERSION = '7\.0\.0'/);
+  assert.match(sw, /const VERSION = '7\.1\.0'/);
+  assert.match(sw, /\/js\/live-map\.js\?v=7\.1\.0/);
   assert.match(sw, /\/js\/live\.js\?v=7\.1\.0/);
-  assert.match(sw, /\/js\/assistant\.js\?v=7\.0\.0/);
+  assert.match(sw, /\/js\/assistant\.js\?v=7\.1\.0/);
+  assert.match(sw, /\/css\/plus\.css\?v=7\.1\.0/);
+  assert.match(sw, /\/js\/plus\.js\?v=7\.1\.0/);
   assert.match(sw, /PRIVATE_PATH_PREFIXES = \['\/api\/', '\/auth\/'\]/);
 });
 
@@ -29,6 +32,8 @@ test('una sola interfaz carga todos los módulos integrados', () => {
   assert.match(html, /id="seguimiento"/);
   assert.match(html, /id="assistantPanel"/);
   assert.match(html, /id="ecoHistory"/);
+  assert.match(html, /id="planes"/);
+  assert.match(html, /data-plus-plan="plus-mensual"/);
   assert.equal((html.match(/rel="manifest"/g) || []).length, 1);
 });
 
@@ -37,6 +42,8 @@ test('el esquema conserva una sola posición y protege solicitudes concurrentes'
   assert.match(schema, /CREATE TABLE IF NOT EXISTS live_trips/);
   assert.doesNotMatch(schema, /live_position_history/i);
   assert.match(schema, /CREATE UNIQUE INDEX IF NOT EXISTS idx_live_request_pending/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS memberships/);
+  assert.match(schema, /idx_memberships_one_active/);
   const live = read('lib/live-tracking.js');
   assert.match(live, /SELECT id FROM rides WHERE id=\$1 FOR UPDATE/);
   assert.match(live, /Solo los participantes confirmados pueden ver la ubicación/);

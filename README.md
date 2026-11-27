@@ -1,4 +1,4 @@
-# RodandoUTP GreenShare 7.0
+# RodandoUTP GreenShare 7.1
 
 PWA unificada para que estudiantes de la Universidad Tecnológica de Puebla publiquen, busquen y reserven viajes compartidos. Conserva el diseño blanco/verde de GreenShare e integra EcoPuntos, Rodando Parking, seguimiento GPS por WebSocket y un asistente flotante que recomienda **viajes reales de PostgreSQL**.
 
@@ -16,6 +16,7 @@ PWA unificada para que estudiantes de la Universidad Tecnológica de Puebla publ
 - Ingesta de posiciones desde un rastreador GPS, ESP32 o el teléfono como sensor, con token por viaje.
 - Aviso "ya te espero" del pasajero confirmado al conductor.
 - Asistente flotante determinista y explicable; consulta cupo, horario y coordenadas reales.
+- Planes económicos de Rodando Plus al final de la página con pasarela de pago simulada, recibo HTML y correo opcional.
 - Service Worker único: app shell offline, sin cachear `/api`, sesiones ni ubicación del servidor.
 
 ## Arquitectura
@@ -28,6 +29,7 @@ PWA HTML/CSS/JS + Leaflet
 server.js (servidor HTTP Node.js)
  ├─ lib/recommendations.js
  ├─ lib/live-tracking.js
+ ├─ lib/memberships.js (pasarela simulada)
  ├─ push-notifications.js
  └─ parking-pass-pdf.js
         │
@@ -89,8 +91,33 @@ npm run seed
 | `GROQ_API_KEY` | No | Clave del parser; nunca se envía al frontend |
 | `GROQ_MODEL` | No | Modelo compatible configurado por el equipo |
 | `AI_DAILY_LIMIT` | No | Límite del parser, `50` por defecto |
+| `SMTP_USER` / `SMTP_PASS` | No | Envío opcional del recibo de Rodando Plus |
+| `SMTP_HOST` / `SMTP_PORT` | No | Servidor SMTP, por defecto `smtp.gmail.com:465` |
 
-Sin Groq, el asistente sigue funcionando con reglas locales. Aunque se active, Groq solo extrae origen y horario: la selección final siempre proviene de PostgreSQL. No se contrata ni activa automáticamente ningún servicio de pago.
+Sin Groq, el asistente sigue funcionando con reglas locales. Aunque se active, Groq solo extrae origen y horario: la selección final siempre proviene de PostgreSQL.
+
+## Rodando Plus: planes y pasarela de pago
+
+Al final de la página se muestran los planes inspirados en el repositorio `RodandoUTP-GreenShare`, con precios económicos para el contexto universitario:
+
+| Plan | Precio | Vigencia |
+|---|---:|---|
+| Básico | $0 | Siempre |
+| Plus Mensual | $39 | 30 días |
+| Plus Cuatrimestral | $99 | 120 días (ahorro de $57) |
+
+La pasarela es **simulada**: no se conecta a Stripe, Mercado Pago ni otro proveedor, no se realizan cargos y no tiene validez fiscal. El formulario valida tarjeta, vencimiento y CVV en el navegador, pero el servidor solo recibe y guarda los **últimos 4 dígitos**. Es una demostración académica del flujo de suscripción, no un cobro real.
+
+| Ruta | Método | Función |
+|---|---|---|
+| `/api/membership/plans` | GET | Catálogo público de planes |
+| `/api/membership` | GET | Membresía vigente e historial del usuario |
+| `/api/membership` | POST | Compra simulada con `plan` y `cardLast4` |
+| `/api/membership` | DELETE | Cancelación de la membresía activa |
+| `/api/membership/email` | POST | Reenvío del recibo por correo (si hay SMTP) |
+| `/api/membership/receipt/<token>` | GET | Recibo HTML sin caché |
+
+La compra usa transacción con `SELECT ... FOR UPDATE`, impide dos membresías activas simultáneas y limita a 5 operaciones por día. El recibo se genera con `lib/memberships.js` y se envía por correo solo si se configuran `SMTP_USER` y `SMTP_PASS`; sin esas variables el recibo se consulta en la app. El plan gratuito de Render bloquea los puertos SMTP, por lo que el correo queda como función opcional según el plan de despliegue.
 
 ## Comandos
 
@@ -119,7 +146,7 @@ En Render u otro proveedor Node:
 - Build: `npm ci`
 - Start: `npm start`
 - Health check: `/api/health`
-- Variables: `DATABASE_URL`, `NODE_ENV=production`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y, opcionalmente, VAPID/Groq.
+- Variables: `DATABASE_URL`, `NODE_ENV=production`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y, opcionalmente, VAPID/Groq/SMTP.
 - Usar una instancia compatible con conexiones WebSocket y HTTPS.
 - No configurar `ALLOW_DEMO_SEED=true` ni `ALLOW_SQLITE_IMPORT=true` en producción.
 
@@ -133,6 +160,7 @@ En Render u otro proveedor Node:
 - Excepción de privacidad documentada: solo en el propio dispositivo, la PWA guarda en Cache Storage `rodando-live-v1` una única lectura `{rideId, lat, lng, etaMinutes, proximity, updatedAt}` para participantes autorizados. Esa caché no se envía al servidor ni se comparte; se borra al finalizar el viaje, al cerrar sesión y al perder el permiso. Sin red se muestra con el aviso "Dato sin actualizar · última señal hace X".
 - El token de un dispositivo IoT se muestra una sola vez; en PostgreSQL solo existe su SHA-256. Revocarlo o finalizar el viaje lo inutiliza de inmediato.
 - El QR público enmascara nombres, matrículas y placa; participantes autorizados ven el detalle.
+- La pasarela nunca recibe número completo, vencimiento ni CVV: solo los últimos 4 dígitos, con CSRF, rate limit y recibo sin caché.
 
 ## Documentación
 

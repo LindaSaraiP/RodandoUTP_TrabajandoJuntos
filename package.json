@@ -1,6 +1,6 @@
 {
   "name": "rodando-utp-greenshare",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -20,6 +20,7 @@
   "dependencies": {
     "dotenv": "^16.4.5",
     "leaflet": "^1.9.4",
+    "nodemailer": "^10.6.1",
     "pdfkit": "^0.20.2",
     "pg": "^8.13.0",
     "qrcode": "^1.5.4",

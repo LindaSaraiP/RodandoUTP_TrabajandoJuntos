@@ -359,12 +359,13 @@ async function cleanup() {
       const swText = sw.buffer.toString();
       assert.equal(sw.res.status, 200);
       const swVersion = swText.match(/const VERSION = '([^']+)'/);
-      assert.equal(swVersion?.[1], '7.0.0', 'Versión del service worker desactualizada');
+      assert.equal(swVersion?.[1], '7.1.0', 'Versión del service worker desactualizada');
       assert.match(swText, /rodando-utp-greenshare-v\$\{VERSION\}/);
       assert.match(swText, /PRIVATE_PATH_PREFIXES = \['\/api\/', '\/auth\/'\]/);
       assert.match(swText, /\/vendor\/leaflet\/leaflet\.js/);
       assert.match(swText, /\/js\/live\.js\?v=7\.1\.0/);
-      assert.match(swText, /\/js\/assistant\.js\?v=7\.0\.0/);
+      assert.match(swText, /\/js\/assistant\.js\?v=7\.1\.0/);
+      assert.match(swText, /\/js\/plus\.js\?v=7\.1\.0/);
       const manifest = await request(createClient(), '/manifest.webmanifest');
       assert.equal(manifest.res.status, 200);
       assert.equal(manifest.data.short_name, 'Rodando UTP');
@@ -377,6 +378,15 @@ async function cleanup() {
       const expectedVersion = swVersion[1].replace(/\./g, '\\.');
       assert.match(html.buffer.toString(), new RegExp(`styles\\.css\\?v=${expectedVersion}`));
       return `service worker v${swVersion[1]}, manifest, CSS y HTML`;
+    });
+
+    await check('Planes de Rodando Plus disponibles', async () => {
+      const plans = await request(createClient(), '/api/membership/plans');
+      assert.equal(plans.res.status, 200);
+      assert.equal(plans.data.simulated, true);
+      assert.equal(plans.data.plans.length, 2);
+      assert.deepEqual(plans.data.plans.map(plan => plan.amountCents), [3900, 9900]);
+      return 'catálogo público de planes económicos';
     });
 
     const failed = results.filter(item => !item.ok);
