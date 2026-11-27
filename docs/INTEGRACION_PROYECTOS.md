@@ -2,7 +2,7 @@
 
 ## Resultado arquitectónico
 
-RodandoUTP GreenShare 7.0 es una sola PWA. GreenShare aporta la interfaz y el modelo principal; la lógica reutilizable de seguimiento y recomendaciones fue adaptada al servidor CommonJS y a las tablas existentes. No se copiaron `.git`, interfaces completas ni backends paralelos.
+RodandoUTP GreenShare 7.1 es una sola PWA. GreenShare aporta la interfaz y el modelo principal; la lógica reutilizable de seguimiento y recomendaciones fue adaptada al servidor CommonJS y a las tablas existentes. No se copiaron `.git`, interfaces completas ni backends paralelos.
 
 ## Matriz de integración
 
