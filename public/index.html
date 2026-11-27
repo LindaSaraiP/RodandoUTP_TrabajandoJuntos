@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="/css/styles.css?v=7.0.0" />
   <link rel="stylesheet" href="/css/live.css?v=7.1.0" />
+  <link rel="stylesheet" href="/css/ritmo.css?v=7.2.0" />
   <link rel="stylesheet" href="/css/assistant.css?v=7.0.0" />
 </head>
 <body>
@@ -27,6 +28,7 @@
       <nav class="nav-links" id="navLinks">
         <a href="#viajes">Buscar viaje</a>
         <a href="#seguimiento">Seguimiento en vivo</a>
+        <a href="#ritmo">Ritmo</a>
         <a href="#impacto">Impacto ecológico</a>
         <a href="#parking">Rodando Parking</a>
         <a href="#ecorodando">EcoRodando</a>
@@ -158,6 +160,37 @@
             <strong class="parking-big">3 ocupantes</strong>
             <small>Acceso más visible para guardias</small>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container section ritmo-section" id="ritmo">
+      <div class="section-head inline-head">
+        <div>
+          <span class="eyebrow">Hábito de viaje</span>
+          <h2>Ritmo: tu grupo de raite fijo</h2>
+          <p>Ritmo lee los viajes que ya reservaste, reconoce tu horario de cada semana y, si lo confirmas, reserva de una vez los raites de las próximas dos semanas. Si un día no viajas, avisas y el conductor recupera tu lugar.</p>
+        </div>
+        <span class="state-badge" id="ritmoState">Inicia sesión para ver tu ritmo</span>
+      </div>
+      <div class="ritmo-layout">
+        <article class="card ritmo-card" id="ritmoPropuesta">
+          <span class="chip green">Tu patrón</span>
+          <div id="ritmoPatrones" class="ritmo-patrones"><p class="helper small">Aún no detectamos un patrón. Reserva dos viajes a una hora parecida y aparecerá aquí.</p></div>
+          <form id="ritmoForm" class="ritmo-form" hidden>
+            <div class="ritmo-fila">
+              <label><span>Zona de salida</span><input id="ritmoOrigen" required maxlength="100" /></label>
+              <label><span>Sentido</span><select id="ritmoSentido"><option value="to_utp">Hacia la UTP</option><option value="from_utp">Desde la UTP</option></select></label>
+              <label><span>Hora</span><input id="ritmoHora" type="time" required /></label>
+            </div>
+            <div class="ritmo-dias" id="ritmoDias" role="group" aria-label="Días de la semana"></div>
+            <button class="pill-btn solid" type="submit" id="ritmoCrear">Confirmar grupo y reservar</button>
+            <p class="helper small" id="ritmoMensaje" role="status"></p>
+          </form>
+        </article>
+        <div class="ritmo-lados">
+          <article class="card ritmo-card"><span class="chip lime">Mis grupos</span><div id="ritmoGrupos"><p class="helper small">Todavía no tienes grupos activos.</p></div></article>
+          <article class="card ritmo-card"><span class="chip green">Demanda de la semana</span><div id="ritmoDemanda"></div></article>
         </div>
       </div>
     </section>
@@ -697,6 +730,7 @@
   <script src="/js/app.js?v=7.0.0" defer></script>
   <script src="/js/live-map.js?v=7.1.0" defer></script>
   <script src="/js/live.js?v=7.1.0" defer></script>
+  <script src="/js/ritmo.js?v=7.2.0" defer></script>
   <script src="/js/assistant.js?v=7.0.0" defer></script>
 </body>
 </html>

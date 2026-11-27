@@ -9,6 +9,7 @@ const { createPushService } = require('./push-notifications');
 const { buildParkingPassPdf } = require('./parking-pass-pdf');
 const { createRecommendationService } = require('./lib/recommendations');
 const { createLiveTracking } = require('./lib/live-tracking');
+const { createRitmo } = require('./lib/ritmo');
 
 const ROOT = __dirname;
 const PUBLIC_ROOT = path.join(ROOT, 'public');
@@ -201,7 +202,7 @@ function requireCsrf(req, res, session) {
 
 const pushService = createPushService({ pool, requireAuth, requireAdmin, requireCsrf, json, readBody, rateLimit });
 let recommendationService;
-let liveTracking;
+let liveTracking, ritmo;
 
 const ECO_LEVELS = [
   { stage: 1, name: 'Semilla', code: 'SE', threshold: 0, nextAt: 120, elements: ['Terreno inicial', 'Primera planta'] },
@@ -393,10 +394,13 @@ liveTracking = createLiveTracking({
   pool, readBody, json, requireAuth, requireCsrf, rateLimit, pushService, completeRide
 });
 
+ritmo = createRitmo({ pool, readBody, json, requireAuth, requireCsrf, rateLimit, pushService });
+
 async function handleApi(req, res, url, ip) {
   const method = req.method, pathname = url.pathname;
   if (await pushService.handle(req, res, url, ip)) return;
   if (await liveTracking.handle(req, res, url, ip)) return;
+  if (await ritmo.handle(req, res, url, ip)) return;
   if (method === 'GET' && pathname === '/api/health') {
     await pool.query('SELECT 1');
     return json(res, 200, { ok: true, version: APP_VERSION, time: nowIso(), database: 'postgresql' });

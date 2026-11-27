@@ -1,0 +1,28 @@
+.ritmo-section { scroll-margin-top: 92px; }
+.ritmo-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); gap: 22px; align-items: start; }
+.ritmo-lados { display: grid; gap: 16px; }
+.ritmo-card { padding: 20px; }
+.ritmo-patron { border: 1px solid #d9eadb; border-radius: 16px; padding: 14px; margin-bottom: 12px; background: #f6fbf6; }
+.ritmo-patron strong { display: block; color: #163d27; }
+.ritmo-patron small { color: #5d7563; }
+.ritmo-patron .pill-btn { margin-top: 10px; }
+.ritmo-form { display: grid; gap: 14px; margin-top: 8px; }
+.ritmo-fila { display: grid; grid-template-columns: 1.4fr 1fr .8fr; gap: 10px; }
+.ritmo-form label span { display: block; color: #42644e; font-size: .78rem; font-weight: 800; margin-bottom: 6px; }
+.ritmo-form input, .ritmo-form select { width: 100%; min-height: 44px; border: 1px solid #cee3d2; border-radius: 13px; background: #fff; color: #163d27; padding: 0 12px; }
+.ritmo-dias { display: flex; flex-wrap: wrap; gap: 8px; }
+.ritmo-dias button { min-width: 44px; min-height: 44px; border-radius: 50%; border: 1px solid #cee3d2; background: #fff; color: #163d27; font-weight: 800; }
+.ritmo-dias button[aria-pressed="true"] { background: #1e7b46; border-color: #1e7b46; color: #fff; }
+.ritmo-grupo { border-top: 1px solid #e1eee3; padding: 14px 0; }
+.ritmo-grupo:first-child { border-top: 0; padding-top: 0; }
+.ritmo-grupo h3 { font-size: 1rem; margin: 0 0 4px; }
+.ritmo-viajes { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.ritmo-viajes li { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: .86rem; color: #2c5039; }
+.ritmo-viajes li.ausente { color: #8c9b90; text-decoration: line-through; }
+.ritmo-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.ritmo-barra { height: 8px; border-radius: 99px; background: #e5f3e8; overflow: hidden; margin-top: 4px; }
+.ritmo-barra i { display: block; height: 100%; background: #2e9b58; }
+.ritmo-barra i.alta { background: #e47b26; }
+.ritmo-demanda-fila { margin-bottom: 12px; font-size: .86rem; color: #2c5039; }
+.ritmo-demanda-fila span { display: flex; justify-content: space-between; gap: 8px; }
+@media (max-width: 900px) { .ritmo-layout { grid-template-columns: 1fr; } .ritmo-fila { grid-template-columns: 1fr; } }
