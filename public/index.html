@@ -592,6 +592,7 @@
             <option value="to_utp">Hacia la UTP</option>
             <option value="from_utp">Desde la UTP</option>
           </select>
+          <small class="helper" id="directionHint" hidden></small>
         </label>
         <label><span>Destino</span><input name="destination" id="publishDestination" maxlength="90" value="Universidad Tecnológica de Puebla" required /></label>
         <label><span>Zona de origen</span><input name="origin" id="publishOrigin" maxlength="60" required placeholder="Ej. Cholula" /></label>
@@ -599,9 +600,11 @@
         <label><span>Fecha y hora</span><input name="departureAt" type="datetime-local" required /></label>
         <label><span>Lugares disponibles</span><select name="seatsTotal"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
         <label><span>Aportación (MXN)</span><input name="contribution" type="number" min="0" max="500" step="1" required /></label>
-        <label><span>Vehículo (marca y modelo)</span><input name="vehicle" maxlength="60" required /></label>
-        <label><span>Color</span><input name="color" maxlength="30" required /></label>
-        <label><span>Placa completa</span><input name="plateFull" maxlength="12" required placeholder="Ej. UTP123A" autocomplete="off" /></label>
+        <div class="full-width vehicle-summary" id="vehicleSummary">
+          <span>Tu vehículo registrado</span>
+          <b id="vehicleText">—</b>
+          <button type="button" class="pill-btn outline mini" id="vehicleEdit">Cambiar</button>
+        </div>
         <label><span>Tipo de ruta</span><select name="routeType" id="routeTypeSelect"><option value="direct">Directa</option><option value="connection">Con conexión</option></select></label>
         <label id="connectionHubWrap" hidden><span>Punto de conexión</span><input name="connectionHub" maxlength="80" /></label>
         <label class="checkbox-row full-width"><input type="checkbox" name="parkingEligible" value="1" /><span>Participar en Rodando Parking</span></label>
@@ -639,6 +642,25 @@
       <div class="modal-actions right">
         <button type="button" class="pill-btn outline" data-close="publishModal">Cancelar</button>
         <button class="pill-btn solid" type="submit" id="publishSubmit">Publicar viaje</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="vehicleModal">
+    <form method="dialog" class="modal-card" id="vehicleForm">
+      <button class="modal-close" type="button" data-close="vehicleModal">×</button>
+      <span class="eyebrow">Conductores</span>
+      <h3>Registra tu vehículo</h3>
+      <p>Para publicar viajes necesitas dar de alta tu vehículo una sola vez; después se usa en todas tus rutas. Si solo viajas como pasajero, no necesitas registrarlo: puedes reservar cualquier viaje publicado.</p>
+      <div class="form-grid two-col">
+        <label><span>Marca y modelo</span><input name="vehicle" id="vehicleModel" maxlength="60" required placeholder="Ej. Nissan Versa" /></label>
+        <label><span>Color</span><input name="color" id="vehicleColor" maxlength="30" required /></label>
+        <label class="full-width"><span>Placa completa</span><input name="plateFull" id="vehiclePlate" maxlength="12" required placeholder="Ej. UTP123A" autocomplete="off" /></label>
+      </div>
+      <p class="form-error" id="vehicleError" role="alert" hidden></p>
+      <div class="modal-actions right">
+        <button type="button" class="pill-btn outline" data-close="vehicleModal">Cancelar</button>
+        <button class="pill-btn solid" type="submit" id="vehicleSubmit">Guardar vehículo</button>
       </div>
     </form>
   </dialog>

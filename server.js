@@ -393,6 +393,17 @@ liveTracking = createLiveTracking({
   pool, readBody, json, requireAuth, requireCsrf, rateLimit, pushService, completeRide
 });
 
+async function vehicleOf(userId) {
+  const row = (await pool.query('SELECT model, color, plate_full FROM vehicles WHERE user_id=$1', [userId])).rows[0];
+  return row ? { vehicle: row.model, color: row.color, plateFull: row.plate_full } : null;
+}
+async function saveVehicle(userId, { vehicle, color, plateFull }) {
+  await pool.query(`INSERT INTO vehicles (user_id, model, color, plate_full) VALUES ($1,$2,$3,$4)
+    ON CONFLICT (user_id) DO UPDATE SET model=EXCLUDED.model, color=EXCLUDED.color, plate_full=EXCLUDED.plate_full, updated_at=NOW()`,
+  [userId, vehicle, color, plateFull]);
+  return { vehicle, color, plateFull };
+}
+
 async function handleApi(req, res, url, ip) {
   const method = req.method, pathname = url.pathname;
   if (await pushService.handle(req, res, url, ip)) return;
@@ -423,6 +434,18 @@ async function handleApi(req, res, url, ip) {
     return json(res, 200, result);
   }
 
+  if (pathname === '/api/vehicle' && ['GET', 'PUT'].includes(method)) {
+    const s = await requireAuth(req, res); if (!s) return;
+    if (method === 'GET') return json(res, 200, { vehicle: await vehicleOf(s.row.user_id) });
+    if (!requireCsrf(req, res, s)) return;
+    const body = await readBody(req);
+    const vehicle = cleanText(body.vehicle, 60), color = cleanText(body.color, 30);
+    const plateFull = cleanText(body.plateFull, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (vehicle.length < 3 || color.length < 3 || plateFull.length < 4) {
+      return json(res, 400, { error: 'Indica marca y modelo, color y la placa completa (mínimo 4 caracteres).' });
+    }
+    return json(res, 200, { vehicle: await saveVehicle(s.row.user_id, { vehicle, color, plateFull }) });
+  }
   if (method === 'GET' && pathname === '/api/eco/history') {
     const s = await requireAuth(req, res); if (!s) return;
     const rows = (await pool.query(`SELECT id,points,reason,created_at FROM eco_events
@@ -575,9 +598,9 @@ async function handleApi(req, res, url, ip) {
     const direction = isRideDirection(body.direction) ? body.direction : 'to_utp';
     const destination = cleanText(body.destination, 90) || (direction === 'to_utp' ? 'Universidad Tecnológica de Puebla' : '');
     const departureAt = safeFutureDateTime(body.departureAt), seats = parseIntRange(body.seatsTotal, 1, 6);
-    const contribution = parseMoney(body.contribution), vehicle = cleanText(body.vehicle, 60);
-    const color = cleanText(body.color, 30);
-    const plateFull = cleanText(body.plateFull, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const contribution = parseMoney(body.contribution);
+    let vehicle = cleanText(body.vehicle, 60), color = cleanText(body.color, 30);
+    let plateFull = cleanText(body.plateFull, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
     let plate = cleanText(body.plateLast4, 8).toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (plateFull.length >= 4) plate = plateFull.slice(-4);
     const notes = cleanText(body.notes, 220), type = body.routeType === 'connection' ? 'connection' : 'direct';
@@ -586,9 +609,18 @@ async function handleApi(req, res, url, ip) {
     const destinationLat = parseCoord(body.destinationLat, -90, 90), destinationLng = parseCoord(body.destinationLng, -180, 180);
     const pickupLatInput = parseCoord(body.pickupLat, -90, 90), pickupLngInput = parseCoord(body.pickupLng, -180, 180);
     const pickupLat = pickupLatInput ?? originLat, pickupLng = pickupLngInput ?? originLng;
-    if (!origin || !destination || !pickupPoint || !departureAt || !seats || contribution === null || vehicle.length < 3 || color.length < 3 || plate.length < 3) {
+    if (!origin || !destination || !pickupPoint || !departureAt || !seats || contribution === null) {
       return json(res, 400, { error: 'Revisa los datos de la ruta, incluidos origen y destino.' });
     }
+    if (origin.toLowerCase() === destination.toLowerCase()
+      || (originLat !== null && destinationLat !== null && haversineKm(originLat, originLng, destinationLat, destinationLng) < 0.3)) {
+      return json(res, 400, { error: 'El origen y el destino no pueden ser el mismo lugar.', code: 'MISMO_LUGAR' });
+    }
+    // Solo quien tiene un vehículo registrado publica viajes; los pasajeros reservan sin necesitarlo.
+    const registrado = await vehicleOf(s.row.user_id);
+    if (registrado) { vehicle = registrado.vehicle; color = registrado.color; plateFull = registrado.plateFull; plate = plateFull.slice(-4); }
+    else if (vehicle.length >= 3 && color.length >= 3 && plateFull.length >= 4) await saveVehicle(s.row.user_id, { vehicle, color, plateFull });
+    else return json(res, 409, { error: 'Registra tu vehículo antes de publicar un viaje.', code: 'VEHICLE_REQUIRED' });
     if (plateFull && plateFull.length < 4) return json(res, 400, { error: 'La placa completa no es válida.' });
     if ((originLat === null) !== (originLng === null)) return json(res, 400, { error: 'Las coordenadas de origen están incompletas.' });
     if ((destinationLat === null) !== (destinationLng === null)) return json(res, 400, { error: 'Las coordenadas de destino están incompletas.' });

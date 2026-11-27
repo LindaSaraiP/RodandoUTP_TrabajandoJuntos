@@ -3,6 +3,15 @@
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const UTP_NAME = 'Universidad Tecnológica de Puebla';
+const UTP_POINT = { lat: 19.0583869, lng: -98.1545312 };
+const UTP_RADIUS_KM = 0.6;
+const MIN_TRIP_KM = 0.3;
+function kmBetween(a, b) {
+  const rad = v => v * Math.PI / 180, dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+const nearUtp = point => !!point && kmBetween(point, UTP_POINT) <= UTP_RADIUS_KM;
 const PUEBLA_CENTER = [19.0433, -98.1981];
 const WORLD_LEVELS = [
   { stage: 1, name: 'Semilla', threshold: 0, nextAt: 120, elements: ['Terreno inicial', 'Primera planta'] },
@@ -220,8 +229,19 @@ function updateConnectionField() {
 function localDatetimeInput(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
-function openPublish() {
+async function loadVehicle() {
+  try { state.vehicle = (await api('/api/vehicle')).vehicle; } catch { state.vehicle = null; }
+  return state.vehicle;
+}
+function renderVehicleSummary() {
+  const v = state.vehicle;
+  $('#vehicleText').textContent = v ? `${v.vehicle} · ${v.color} · ${v.plateFull}` : 'Sin vehículo registrado';
+}
+async function openPublish() {
   if (!requireLogin('publicar un viaje')) return;
+  // Quien no tiene vehículo registrado primero lo da de alta; los pasajeros no necesitan uno
+  if (!(await loadVehicle())) { openVehicleModal(); return; }
+  renderVehicleSummary();
   const d = new Date(Date.now() + 3600000);
   d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
   els.publishForm.elements.departureAt.value = localDatetimeInput(d);
@@ -233,28 +253,31 @@ function openPublish() {
     useCurrentLocation({ auto: true });
   });
 }
+function openVehicleModal() {
+  const v = state.vehicle;
+  $('#vehicleModel').value = v?.vehicle || ''; $('#vehicleColor').value = v?.color || ''; $('#vehiclePlate').value = v?.plateFull || '';
+  $('#vehicleError').hidden = true;
+  $('#vehicleModal').showModal();
+}
 /** Pone el origen y el punto de encuentro en la ubicación actual del GPS (solo si el viaje sale de la casa hacia la UTP). */
 async function useCurrentLocation({ auto = false } = {}) {
   const status = els.publishMapStatus;
-  if (auto && (els.publishDirection.value !== 'to_utp' || $('#originLat').value)) return;
+  if (auto && $('#originLat').value) return;
   if (!('geolocation' in navigator)) { if (!auto) status.textContent = 'Este navegador no ofrece geolocalización.'; return; }
   status.textContent = 'Obteniendo tu ubicación actual...';
   navigator.geolocation.getCurrentPosition(async position => {
     if (auto && $('#originLat').value) return;
     const latlng = { lat: position.coords.latitude, lng: position.coords.longitude };
-    let place = '';
-    try {
-      const params = new URLSearchParams({ format: 'jsonv2', zoom: '16', lat: latlng.lat, lon: latlng.lng, 'accept-language': 'es' });
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
-      const a = res.ok ? (await res.json()).address || {} : {};
-      place = a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.city_district || a.city || '';
-    } catch { /* sin nombre de lugar: se usa un texto genérico */ }
-    const name = place.slice(0, 60);
-    if (!els.publishOrigin.value.trim() || els.publishOrigin.value.trim() === 'UTP' || !auto) els.publishOrigin.value = name || 'Mi ubicación actual';
-    if (!els.publishPickup.value.trim() || !auto) els.publishPickup.value = name ? `Punto de encuentro en ${name}` : 'Mi ubicación actual';
+    const enUtp = nearUtp(latlng);
+    const name = enUtp ? 'UTP' : await placeNameAt(latlng);
+    els.publishOrigin.value = name || 'Mi ubicación actual';
+    els.publishPickup.value = enUtp ? 'Campus UTP' : (name ? `Punto de encuentro en ${name}` : 'Mi ubicación actual');
     placePublishMarker('pickup', latlng, 'Punto de encuentro', false);
     placePublishMarker('origin', latlng, name || 'Mi ubicación actual');
-    status.textContent = `Usamos tu GPS (precisión ${Math.round(position.coords.accuracy)} m). Arrastra el marcador si quieres corregirlo.`;
+    status.textContent = enUtp
+      ? 'Estás en la UTP: el viaje sale desde el campus. Marca en el mapa a dónde vas y el destino se llena solo.'
+      : `Usamos tu GPS (precisión ${Math.round(position.coords.accuracy)} m). Marca el destino en el mapa o arrastra los marcadores para corregir.`;
+    syncDirection(); if (enUtp) setPublishMode('destination');
   }, () => {
     status.textContent = 'No se concedió la ubicación. Marca el origen en el mapa o pulsa «Usar mi ubicación».';
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
@@ -478,8 +501,54 @@ function ensurePublishMap() {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(state.publishMap);
   state.publishLayer = window.L.layerGroup().addTo(state.publishMap);
-  state.publishMap.on('click', event => placePublishMarker(state.publishMode, event.latlng));
+  state.publishMap.on('click', event => { const mode = state.publishMode, point = event.latlng.wrap(); placePublishMarker(mode, point); fillFieldFromPoint(mode, point, true); });
   return state.publishMap;
+}
+/** Nombre corto del lugar (colonia, pueblo o ciudad) con OpenStreetMap; vacío si no hay respuesta. */
+async function placeNameAt(latlng, retry = true) {
+  try {
+    const params = new URLSearchParams({ format: 'jsonv2', zoom: '16', lat: latlng.lat, lon: latlng.lng, 'accept-language': 'es' });
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
+    if (!res.ok) throw new Error('geocodificación no disponible');
+    const j = await res.json(), a = j.address || {};
+    return String(a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.city_district || a.city
+      || a.municipality || a.county || String(j.display_name || '').split(',')[0]).slice(0, 60);
+  } catch {
+    // Nominatim limita las consultas seguidas: un segundo intento tras una pausa corta
+    if (!retry) return '';
+    await new Promise(r => setTimeout(r, 1300));
+    return placeNameAt(latlng, false);
+  }
+}
+/** Al marcar un punto en el mapa, el campo de texto se llena solo con el nombre del lugar. */
+async function fillFieldFromPoint(mode, latlng, advance = false) {
+  const enUtp = nearUtp(latlng);
+  const name = enUtp ? (mode === 'destination' ? UTP_NAME : 'UTP') : await placeNameAt(latlng);
+  const coords = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
+  if (mode === 'origin') els.publishOrigin.value = name || `Origen (${coords})`;
+  if (mode === 'destination') els.publishDestination.value = name || `Destino (${coords})`;
+  if (mode === 'pickup') els.publishPickup.value = enUtp ? 'Campus UTP' : (name ? `Punto de encuentro en ${name}` : `Punto de encuentro (${coords})`);
+  syncDirection();
+  if (advance && mode === 'origin' && !$('#destinationLat').value) setPublishMode('destination');
+}
+function pointOf(prefix) {
+  const lat = Number($(`#${prefix}Lat`).value), lng = Number($(`#${prefix}Lng`).value);
+  return $(`#${prefix}Lat`).value && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+/** Si el origen está en la UTP el viaje es «Desde la UTP»; si el destino lo está, «Hacia la UTP». En ambos casos el sentido queda fijo. */
+function syncDirection() {
+  const origin = pointOf('origin'), destination = pointOf('destination');
+  const fromUtp = nearUtp(origin), toUtp = nearUtp(destination);
+  const hint = $('#directionHint');
+  if (fromUtp && !toUtp) els.publishDirection.value = 'from_utp';
+  else if (toUtp && !fromUtp) els.publishDirection.value = 'to_utp';
+  const locked = (fromUtp || toUtp) && !(fromUtp && toUtp);
+  els.publishDirection.disabled = locked;
+  hint.hidden = !(locked || (fromUtp && toUtp));
+  hint.textContent = fromUtp && toUtp ? 'El origen y el destino no pueden ser la UTP al mismo tiempo: cambia uno en el mapa.'
+    : fromUtp ? 'Tu ubicación es la UTP, así que el viaje sale desde el campus.'
+    : toUtp ? 'El destino es la UTP, así que el viaje va hacia el campus.' : '';
+  applyDirectionDefaults();
 }
 function setPublishMode(mode) {
   if (!['origin', 'destination', 'pickup'].includes(mode)) return;
@@ -510,9 +579,10 @@ function placePublishMarker(mode, latlng, label, fly = true) {
     marker.addTo(state.publishLayer);
     marker.bindTooltip(`${mode === 'origin' ? 'Origen' : mode === 'destination' ? 'Destino' : 'Punto de encuentro'}${label ? ': ' + htmlEscape(label) : ''}`, { permanent: false });
     marker.on('dragend', () => {
-      const point = marker.getLatLng();
+      const point = marker.getLatLng().wrap();
       setCoordinateFields(mode, point);
       els.publishMapStatus.textContent = `Coordenadas actualizadas: ${coordinateText(point)}.`;
+      fillFieldFromPoint(mode, point);
     });
     state.publishMarkers[mode] = marker;
     setCoordinateFields(mode, latlng);
@@ -555,6 +625,7 @@ function resetPublishMap() {
   els.originCoords.textContent = 'Sin coordenadas';
   els.destinationCoords.textContent = 'Sin coordenadas';
   els.pickupCoords.textContent = 'Sin coordenadas';
+  els.publishDirection.disabled = false; $('#directionHint').hidden = true;
   if (state.publishMap) state.publishMap.setView(PUEBLA_CENTER, 12);
   setPublishMode('origin');
 }
@@ -1219,6 +1290,16 @@ els.logoutBtn.addEventListener('click', async () => {
 });
 [els.publishBtn, els.publishNavBtn, els.publishBtnDashboard].forEach(btn => btn && btn.addEventListener('click', openPublish));
 $('#useGpsBtn')?.addEventListener('click', () => useCurrentLocation());
+$('#vehicleEdit')?.addEventListener('click', () => { els.publishModal.close(); openVehicleModal(); });
+$('#vehicleForm')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#vehicleSubmit'); setBusy(btn, true, 'Guardando...');
+  try {
+    const data = await api('/api/vehicle', { method: 'PUT', body: { vehicle: $('#vehicleModel').value, color: $('#vehicleColor').value, plateFull: $('#vehiclePlate').value } });
+    state.vehicle = data.vehicle; $('#vehicleModal').close(); toast('Vehículo guardado.'); openPublish();
+  } catch (err) { $('#vehicleError').hidden = false; $('#vehicleError').textContent = err.message; }
+  finally { setBusy(btn, false); }
+});
 els.routeTypeSelect.addEventListener('change', updateConnectionField);
 els.publishDirection.addEventListener('change', applyDirectionDefaults);
 $$('[data-close]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.close()));
@@ -1254,9 +1335,6 @@ els.publishForm.addEventListener('submit', async e => {
     departureAt: new Date(f.departureAt.value).toISOString(),
     seatsTotal: Number(f.seatsTotal.value),
     contribution: Number(f.contribution.value),
-    vehicle: f.vehicle.value,
-    color: f.color.value,
-    plateFull: f.plateFull.value,
     routeType: f.routeType.value,
     connectionHub: f.connectionHub?.value || '',
     parkingEligible: f.parkingEligible.checked,
@@ -1268,6 +1346,12 @@ els.publishForm.addEventListener('submit', async e => {
     pickupLat: f.pickupLat.value || null,
     pickupLng: f.pickupLng.value || null
   };
+  if (body.direction === 'to_utp' && !body.destinationLat && body.destination.trim() === UTP_NAME) {
+    body.destinationLat = UTP_POINT.lat; body.destinationLng = UTP_POINT.lng;
+  }
+  const o = pointOf('origin'), dpt = pointOf('destination') || (body.destinationLat ? { lat: Number(body.destinationLat), lng: Number(body.destinationLng) } : null);
+  if (nearUtp(o) && nearUtp(dpt)) { toast('El origen y el destino no pueden ser la UTP al mismo tiempo.', 'warn'); setPublishMode('destination'); return; }
+  if (o && dpt && kmBetween(o, dpt) < MIN_TRIP_KM) { toast('El origen y el destino no pueden ser el mismo lugar.', 'warn'); setPublishMode('destination'); return; }
   if (!body.originLat || !body.originLng) {
     toast('Marca el origen en el mapa antes de publicar, para que la búsqueda por cercanía funcione.', 'warn');
     setPublishMode('origin');

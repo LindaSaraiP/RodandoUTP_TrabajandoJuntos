@@ -193,3 +193,18 @@ CREATE TABLE IF NOT EXISTS live_proximity_notices (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (ride_id, user_id, proximity_code)
 );
+
+-- Vehículo registrado del conductor: una vez dado de alta, sus viajes lo usan sin volver a capturarlo.
+CREATE TABLE IF NOT EXISTS vehicles (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  model VARCHAR(60) NOT NULL,
+  color VARCHAR(30) NOT NULL,
+  plate_full VARCHAR(12) NOT NULL CHECK (char_length(plate_full) >= 4),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Quienes ya publicaron viajes conservan el vehículo de su viaje más reciente.
+INSERT INTO vehicles (user_id, model, color, plate_full)
+SELECT DISTINCT ON (driver_id) driver_id, LEFT(vehicle, 60), LEFT(color, 30), UPPER(LEFT(CASE WHEN plate_full <> '' THEN plate_full ELSE plate_last4 END, 12))
+FROM rides WHERE char_length(CASE WHEN plate_full <> '' THEN plate_full ELSE plate_last4 END) >= 4
+ORDER BY driver_id, created_at DESC
+ON CONFLICT (user_id) DO NOTHING;
