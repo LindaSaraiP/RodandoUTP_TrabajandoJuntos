@@ -4,6 +4,7 @@
   const $ = selector => document.querySelector(selector);
   const shared = window.RodandoLiveMap;
   const OFFLINE_CACHE = 'rodando-live-v1';
+  const MAX_ACCURACY_M = 1000;
   const els = {
     section: $('#seguimiento'), select: $('#liveRideSelect'), refresh: $('#liveRefresh'), connection: $('#liveConnectionState'),
     map: $('#liveMap'), legend: $('#liveMapLegend'), proximity: $('#liveProximity'), privacy: $('#livePrivacy'), status: $('#liveTripStatus'),
@@ -19,7 +20,7 @@
   const state = {
     user: null, csrf: '', rideId: null, current: null, map: null, vehicle: null, pickup: null, destination: null,
     route: null, proximityLine: null, proximityCircle: null,
-    socket: null, poll: null, watchId: null, lastSentAt: 0, deviceId: null
+    socket: null, poll: null, watchId: null, wake: null, lastSentAt: 0, deviceId: null
   };
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -301,11 +302,21 @@
     socket.onerror = () => socket.close();
   }
 
+  // Mientras se comparte el GPS la pantalla no debe apagarse: al bloquearse, el teléfono deja de entregar posiciones.
+  async function keepAwake() {
+    try {
+      if (!('wakeLock' in navigator) || state.wake) return;
+      state.wake = await navigator.wakeLock.request('screen');
+      state.wake.addEventListener('release', () => { state.wake = null; });
+    } catch { /* sin soporte: el aviso de mantener la pantalla abierta sigue vigente */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.watchId != null) keepAwake(); });
+
   async function sendPosition(position) {
     if (!state.rideId || Date.now() - state.lastSentAt < 4000) return;
     state.lastSentAt = Date.now();
-    if (position.coords.accuracy > 100) {
-      els.gps.textContent = `Precisión insuficiente (${Math.round(position.coords.accuracy)} m). Esperando una lectura mejor.`;
+    if (position.coords.accuracy > MAX_ACCURACY_M) {
+      els.gps.textContent = `Precisión insuficiente (${Math.round(position.coords.accuracy)} m). Esperando una lectura mejor; acércate a una ventana o al exterior.`;
       return;
     }
     try {
@@ -313,7 +324,8 @@
         lat: position.coords.latitude, lng: position.coords.longitude, accuracy: position.coords.accuracy,
         speed: position.coords.speed, heading: position.coords.heading
       } });
-      els.gps.textContent = `GPS enviado · precisión ${Math.round(position.coords.accuracy)} m`;
+      const aprox = position.coords.accuracy > 100 ? ' (aproximada, estás en interior)' : '';
+      els.gps.textContent = `GPS enviado a las ${new Date().toLocaleTimeString('es-MX')} · precisión ${Math.round(position.coords.accuracy)} m${aprox}`;
     } catch (error) { els.gps.textContent = error.message; }
   }
 
@@ -325,7 +337,8 @@
       state.watchId = navigator.geolocation.watchPosition(sendPosition, error => {
         els.gps.textContent = error.code === 1 ? 'Permiso de ubicación rechazado.' : 'No se pudo leer el GPS.';
       }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
-      els.gps.textContent = 'Seguimiento iniciado. Mantén esta pantalla abierta.';
+      keepAwake();
+      els.gps.textContent = 'Seguimiento iniciado. Mantén esta pantalla abierta y encendida.';
       await refresh();
     } catch (error) { els.gps.textContent = error.message; }
   }

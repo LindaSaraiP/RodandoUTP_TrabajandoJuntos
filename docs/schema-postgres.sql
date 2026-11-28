@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS live_trips (
     CHECK (status IN ('en_camino','recogiendo','en_ruta','finalizado')),
   lat DOUBLE PRECISION CHECK (lat IS NULL OR lat BETWEEN -90 AND 90),
   lng DOUBLE PRECISION CHECK (lng IS NULL OR lng BETWEEN -180 AND 180),
-  accuracy_m DOUBLE PRECISION CHECK (accuracy_m IS NULL OR accuracy_m BETWEEN 0 AND 100),
+  accuracy_m DOUBLE PRECISION CHECK (accuracy_m IS NULL OR accuracy_m BETWEEN 0 AND 1000),
   speed_ms DOUBLE PRECISION CHECK (speed_ms IS NULL OR speed_ms BETWEEN 0 AND 60),
   heading DOUBLE PRECISION CHECK (heading IS NULL OR heading BETWEEN 0 AND 360),
   consent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -251,3 +251,7 @@ CREATE TABLE IF NOT EXISTS ritmo_ausencias (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (grupo_id, fecha)
 );
+
+-- Las lecturas por Wi-Fi dentro de edificios llegan con cientos de metros de error: se amplía el límite de 100 a 1000 m.
+ALTER TABLE live_trips DROP CONSTRAINT IF EXISTS live_trips_accuracy_m_check;
+ALTER TABLE live_trips ADD CONSTRAINT live_trips_accuracy_m_check CHECK (accuracy_m IS NULL OR accuracy_m BETWEEN 0 AND 1000);

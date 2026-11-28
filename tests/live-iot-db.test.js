@@ -123,6 +123,17 @@ test('ingesta IoT, dedupe de llegada y revocación contra PostgreSQL', { skip: !
     const seen = await pool.query('SELECT last_seen_at FROM live_devices WHERE id=$1', [dispositivo.datos.device.id]);
     assert.ok(seen.rows[0].last_seen_at);
 
+    // Dentro de un edificio la lectura llega con cientos de metros de error y aun así se acepta
+    const interior = await pedir(`/api/live/rides/${rideId}/location`, {
+      method: 'POST', cookie: conductor.cookie, csrf: conductor.csrf, body: { ...posicion, accuracy: 400 }
+    });
+    assert.equal(interior.status, 200, JSON.stringify(interior.datos));
+    assert.equal((await pool.query('SELECT accuracy_m FROM live_trips WHERE ride_id=$1', [rideId])).rows[0].accuracy_m, 400);
+    const demasiado = await pedir(`/api/live/rides/${rideId}/location`, {
+      method: 'POST', cookie: conductor.cookie, csrf: conductor.csrf, body: { ...posicion, accuracy: 1500 }
+    });
+    assert.equal(demasiado.status, 400);
+
     const llegada = await pedir(`/api/live/rides/${rideId}/arrived`, {
       method: 'POST', cookie: pasajero.cookie, csrf: pasajero.csrf, body: {}
     });

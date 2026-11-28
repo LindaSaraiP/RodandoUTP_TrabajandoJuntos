@@ -29,7 +29,8 @@ test('la validación de ingesta IoT es la misma del GPS del navegador', () => {
   assert.equal(sinOpcionales.speed, null);
   assert.equal(sinOpcionales.heading, null);
   assert.throws(() => iot.parseLocation({ lat: 91, lng: 0, accuracy: 10 }), /Coordenadas inválidas/);
-  assert.throws(() => iot.parseLocation({ lat: 19, lng: -98, accuracy: 101 }), /precisión GPS/);
+  assert.throws(() => iot.parseLocation({ lat: 19, lng: -98, accuracy: 1001 }), /precisión GPS/);
+  assert.equal(iot.parseLocation({ lat: 19, lng: -98, accuracy: 450 }).accuracy, 450);   // dentro de un edificio
 });
 
 test('solo los estados activos aceptan posiciones', () => {
