@@ -530,19 +530,32 @@ function ensurePublishMap() {
   return state.publishMap;
 }
 /** Nombre corto del lugar (colonia, pueblo o ciudad) con OpenStreetMap; vacío si no hay respuesta. */
-async function placeNameAt(latlng, retry = true) {
+/** Arma una dirección legible con las partes que existan y la recorta quitando lo menos específico (estado, ciudad) hasta que quepa. */
+function fitAddress(parts, max) {
+  const limpias = parts.map(p => String(p || '').trim()).filter((p, i, arr) => p && p !== arr[i - 1]);
+  while (limpias.length > 1 && limpias.join(', ').length > max) limpias.pop();
+  return limpias.join(', ').slice(0, max);
+}
+/** Consulta OpenStreetMap: devuelve la zona corta (colonia o localidad) y la dirección completa con calle y número cuando existen. */
+async function geocodeAt(latlng, retry = true) {
   try {
-    const params = new URLSearchParams({ format: 'jsonv2', zoom: '16', lat: latlng.lat, lon: latlng.lng, 'accept-language': 'es' });
+    const params = new URLSearchParams({ format: 'jsonv2', zoom: '18', addressdetails: '1', lat: latlng.lat, lon: latlng.lng, 'accept-language': 'es' });
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' }, credentials: 'omit' });
     if (!res.ok) throw new Error('geocodificación no disponible');
     const j = await res.json(), a = j.address || {};
-    return String(a.suburb || a.neighbourhood || a.quarter || a.village || a.town || a.city_district || a.city
-      || a.municipality || a.county || String(j.display_name || '').split(',')[0]).slice(0, 60);
+    const localidad = a.city || a.town || a.village || a.municipality || a.county || '';
+    const colonia = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
+    const calle = a.road ? `${a.road}${a.house_number ? ' ' + a.house_number : ''}` : '';
+    const lugar = j.name && j.name !== a.road ? j.name : '';
+    const zona = String(colonia || localidad || a.county || String(j.display_name || '').split(',')[0]).slice(0, 60);
+    const direccion = fitAddress([lugar, calle, colonia, localidad, a.state], 90)
+      || fitAddress(String(j.display_name || '').split(',').filter(p => !/^\d{5}$/.test(p.trim()) && p.trim() !== 'México'), 90);
+    return { zona, direccion };
   } catch {
     // Nominatim limita las consultas seguidas: un segundo intento tras una pausa corta
-    if (!retry) return '';
+    if (!retry) return { zona: '', direccion: '' };
     await new Promise(r => setTimeout(r, 1300));
-    return placeNameAt(latlng, false);
+    return geocodeAt(latlng, false);
   }
 }
 /** Al marcar un punto en el mapa, el campo de texto se llena solo con el nombre del lugar. */
@@ -550,16 +563,18 @@ async function fillFieldFromPoint(mode, latlng, advance = false) {
   const enUtp = nearUtp(latlng);
   const coords = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
   const campo = { origin: els.publishOrigin, destination: els.publishDestination, pickup: els.publishPickup }[mode];
-  const texto = nombre => mode === 'pickup' ? (enUtp ? 'Campus UTP' : (nombre ? `Punto de encuentro en ${nombre}` : `Punto de encuentro (${coords})`))
-    : (nombre || `${mode === 'origin' ? 'Origen' : 'Destino'} (${coords})`);
-  // Primero un texto provisional con las coordenadas, para que el campo nunca quede vacío mientras se consulta el nombre
-  campo.value = texto(enUtp ? (mode === 'destination' ? UTP_NAME : 'UTP') : '');
+  // Origen: zona corta (se usa para filtrar). Destino y punto de encuentro: dirección completa.
+  const texto = (zona, direccion) => mode === 'origin' ? (zona || `Origen (${coords})`)
+    : mode === 'destination' ? (direccion || zona || `Destino (${coords})`)
+    : (enUtp ? 'Campus UTP' : (direccion || zona || `Punto de encuentro (${coords})`));
+  // Primero un texto provisional, para que el campo nunca quede vacío mientras se consulta la dirección
+  campo.value = texto(enUtp ? (mode === 'destination' ? UTP_NAME : 'UTP') : '', enUtp ? (mode === 'destination' ? UTP_NAME : '') : '');
   syncDirection();
   if (advance && mode === 'origin' && !$('#destinationLat').value) setPublishMode('destination');
   if (enUtp) return;
-  const name = await placeNameAt(latlng);
+  const { zona, direccion } = await geocodeAt(latlng);
   const actual = pointOf(mode);
-  if (name && actual && Math.abs(actual.lat - latlng.lat) < 1e-6 && Math.abs(actual.lng - latlng.lng) < 1e-6) campo.value = texto(name);
+  if ((zona || direccion) && actual && Math.abs(actual.lat - latlng.lat) < 1e-6 && Math.abs(actual.lng - latlng.lng) < 1e-6) campo.value = texto(zona, direccion);
 }
 function pointOf(prefix) {
   const lat = Number($(`#${prefix}Lat`).value), lng = Number($(`#${prefix}Lng`).value);
@@ -638,7 +653,7 @@ async function searchPlace() {
     const shortName = String(place.display_name || query).split(',')[0].slice(0, 80);
     placePublishMarker(state.publishMode, latlng, shortName);
     if (state.publishMode === 'origin') els.publishOrigin.value = shortName.slice(0, 60);
-    if (state.publishMode === 'destination') els.publishDestination.value = shortName.slice(0, 90);
+    if (state.publishMode === 'destination') els.publishDestination.value = fitAddress(String(place.display_name || query).split(',').filter(p => !/^\d{5}$/.test(p.trim()) && p.trim() !== 'México'), 90);
     if (state.publishMode === 'pickup') els.publishPickup.value = String(place.display_name || query).slice(0, 90);
     els.publishMapStatus.textContent = `Lugar encontrado: ${shortName}. Puedes arrastrar el marcador para corregirlo.`;
   } catch (error) {
