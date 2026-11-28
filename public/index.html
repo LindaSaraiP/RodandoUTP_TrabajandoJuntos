@@ -642,6 +642,7 @@
       <h3>Crear una nueva ruta</h3>
       <p>Publica un trayecto real hacia la UTP o de regreso desde el campus. Los mapas permiten guardar coordenadas reales del origen, destino y punto de encuentro.</p>
       <div class="form-grid two-col">
+        <p class="helper small full-width" id="geoTopStatus" role="status" aria-live="polite"></p>
         <label><span>Sentido del viaje</span>
           <select name="direction" id="publishDirection">
             <option value="to_utp">Hacia la UTP</option>
@@ -678,6 +679,7 @@
           <input type="search" id="placeSearchInput" placeholder="Buscar dirección o lugar en Puebla" maxlength="120" />
           <button class="pill-btn outline mini" type="button" id="placeSearchBtn">Buscar lugar</button>
           <button class="pill-btn outline mini" type="button" id="useGpsBtn">Usar mi ubicación</button>
+          <button class="pill-btn outline mini" type="button" id="atUtpBtn">Salgo de la UTP</button>
           <button class="pill-btn outline mini map-mode-btn active" type="button" data-map-mode="origin">Marcar origen</button>
           <button class="pill-btn outline mini map-mode-btn" type="button" data-map-mode="destination">Marcar destino</button>
           <button class="pill-btn outline mini map-mode-btn" type="button" data-map-mode="pickup">Marcar encuentro</button>

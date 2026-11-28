@@ -11,7 +11,7 @@ function kmBetween(a, b) {
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
 }
-const nearUtp = point => !!point && kmBetween(point, UTP_POINT) <= UTP_RADIUS_KM;
+const nearUtp = (point, accuracyM = 0) => !!point && kmBetween(point, UTP_POINT) <= UTP_RADIUS_KM + Math.min(Math.max(accuracyM, 0), 1500) / 1000;
 const PUEBLA_CENTER = [19.0433, -98.1981];
 const WORLD_LEVELS = [
   { stage: 1, name: 'Semilla', threshold: 0, nextAt: 120, elements: ['Terreno inicial', 'Primera planta'] },
@@ -242,6 +242,7 @@ async function openPublish() {
   // Quien no tiene vehículo registrado primero lo da de alta; los pasajeros no necesitan uno
   if (!(await loadVehicle())) { openVehicleModal(); return; }
   renderVehicleSummary();
+  state.explicitMode = false; $('#geoTopStatus').textContent = '';
   const d = new Date(Date.now() + 3600000);
   d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
   els.publishForm.elements.departureAt.value = localDatetimeInput(d);
@@ -260,26 +261,46 @@ function openVehicleModal() {
   $('#vehicleModal').showModal();
 }
 /** Pone el origen y el punto de encuentro en la ubicación actual del GPS (solo si el viaje sale de la casa hacia la UTP). */
+function setGeoStatus(message) {
+  els.publishMapStatus.textContent = message;
+  const top = $('#geoTopStatus'); if (top) top.textContent = message;
+}
+function clearPoint(mode) {
+  state.publishMarkers[mode]?.remove(); delete state.publishMarkers[mode];
+  $(`#${mode}Lat`).value = ''; $(`#${mode}Lng`).value = '';
+  ({ origin: els.originCoords, destination: els.destinationCoords, pickup: els.pickupCoords })[mode].textContent = 'Sin coordenadas';
+}
+function placeUtpAs(mode) {
+  const point = { ...UTP_POINT };
+  if (mode === 'origin') { els.publishOrigin.value = 'UTP'; els.publishPickup.value = els.publishPickup.value.trim() || 'Campus UTP'; placePublishMarker('pickup', point, 'Punto de encuentro', false); }
+  else els.publishDestination.value = UTP_NAME;
+  placePublishMarker(mode, point, 'UTP');
+}
 async function useCurrentLocation({ auto = false } = {}) {
-  const status = els.publishMapStatus;
   if (auto && $('#originLat').value) return;
-  if (!('geolocation' in navigator)) { if (!auto) status.textContent = 'Este navegador no ofrece geolocalización.'; return; }
-  status.textContent = 'Obteniendo tu ubicación actual...';
+  if (!('geolocation' in navigator)) { if (!auto) setGeoStatus('Este navegador no ofrece geolocalización.'); return; }
+  setGeoStatus('Obteniendo tu ubicación actual...');
   navigator.geolocation.getCurrentPosition(async position => {
     if (auto && $('#originLat').value) return;
     const latlng = { lat: position.coords.latitude, lng: position.coords.longitude };
-    const enUtp = nearUtp(latlng);
-    const name = enUtp ? 'UTP' : await placeNameAt(latlng);
-    els.publishOrigin.value = name || 'Mi ubicación actual';
-    els.publishPickup.value = enUtp ? 'Campus UTP' : (name ? `Punto de encuentro en ${name}` : 'Mi ubicación actual');
+    const accuracy = Math.round(position.coords.accuracy || 0);
+    const enUtp = nearUtp(latlng, accuracy);
+    if (enUtp) {
+      // Estás en el campus: el viaje sale de la UTP y falta elegir a dónde vas
+      placeUtpAs('origin');
+      state.explicitMode = false; setPublishMode('destination'); syncDirection();
+      setGeoStatus('Estás en la UTP: el viaje es "Desde la UTP". Toca en el mapa el lugar al que quieres ir y el destino se llena solo.');
+      return;
+    }
     placePublishMarker('pickup', latlng, 'Punto de encuentro', false);
-    placePublishMarker('origin', latlng, name || 'Mi ubicación actual');
-    status.textContent = enUtp
-      ? 'Estás en la UTP: el viaje sale desde el campus. Marca en el mapa a dónde vas y el destino se llena solo.'
-      : `Usamos tu GPS (precisión ${Math.round(position.coords.accuracy)} m). Marca el destino en el mapa o arrastra los marcadores para corregir.`;
-    syncDirection(); if (enUtp) setPublishMode('destination');
-  }, () => {
-    status.textContent = 'No se concedió la ubicación. Marca el origen en el mapa o pulsa «Usar mi ubicación».';
+    placePublishMarker('origin', latlng, 'Mi ubicación');
+    fillFieldFromPoint('origin', latlng); fillFieldFromPoint('pickup', latlng);
+    placeUtpAs('destination'); syncDirection();
+    setGeoStatus(`Usamos tu GPS (precisión ${accuracy} m) como origen y la UTP como destino. Arrastra el marcador de origen si quieres corregirlo.`);
+  }, error => {
+    setGeoStatus(error.code === 1
+      ? 'El navegador tiene bloqueada tu ubicación. Actívala con el candado de la barra de direcciones, o pulsa "Salgo de la UTP" o marca el origen en el mapa.'
+      : 'No pudimos obtener tu ubicación. Pulsa "Salgo de la UTP" o marca el origen en el mapa.');
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 function applyDirectionDefaults() {
@@ -501,7 +522,11 @@ function ensurePublishMap() {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(state.publishMap);
   state.publishLayer = window.L.layerGroup().addTo(state.publishMap);
-  state.publishMap.on('click', event => { const mode = state.publishMode, point = event.latlng.wrap(); placePublishMarker(mode, point); fillFieldFromPoint(mode, point, true); });
+  state.publishMap.on('click', event => {
+    let mode = state.publishMode; const point = event.latlng.wrap();
+    // Con el origen ya puesto y sin destino, el siguiente toque es el destino, salvo que se haya elegido otro modo a mano
+    if (!state.explicitMode && mode === 'origin' && $('#originLat').value && !$('#destinationLat').value) { mode = 'destination'; setPublishMode('destination'); } placePublishMarker(mode, point); fillFieldFromPoint(mode, point, true);
+  });
   return state.publishMap;
 }
 /** Nombre corto del lugar (colonia, pueblo o ciudad) con OpenStreetMap; vacío si no hay respuesta. */
@@ -523,13 +548,18 @@ async function placeNameAt(latlng, retry = true) {
 /** Al marcar un punto en el mapa, el campo de texto se llena solo con el nombre del lugar. */
 async function fillFieldFromPoint(mode, latlng, advance = false) {
   const enUtp = nearUtp(latlng);
-  const name = enUtp ? (mode === 'destination' ? UTP_NAME : 'UTP') : await placeNameAt(latlng);
   const coords = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
-  if (mode === 'origin') els.publishOrigin.value = name || `Origen (${coords})`;
-  if (mode === 'destination') els.publishDestination.value = name || `Destino (${coords})`;
-  if (mode === 'pickup') els.publishPickup.value = enUtp ? 'Campus UTP' : (name ? `Punto de encuentro en ${name}` : `Punto de encuentro (${coords})`);
+  const campo = { origin: els.publishOrigin, destination: els.publishDestination, pickup: els.publishPickup }[mode];
+  const texto = nombre => mode === 'pickup' ? (enUtp ? 'Campus UTP' : (nombre ? `Punto de encuentro en ${nombre}` : `Punto de encuentro (${coords})`))
+    : (nombre || `${mode === 'origin' ? 'Origen' : 'Destino'} (${coords})`);
+  // Primero un texto provisional con las coordenadas, para que el campo nunca quede vacío mientras se consulta el nombre
+  campo.value = texto(enUtp ? (mode === 'destination' ? UTP_NAME : 'UTP') : '');
   syncDirection();
   if (advance && mode === 'origin' && !$('#destinationLat').value) setPublishMode('destination');
+  if (enUtp) return;
+  const name = await placeNameAt(latlng);
+  const actual = pointOf(mode);
+  if (name && actual && Math.abs(actual.lat - latlng.lat) < 1e-6 && Math.abs(actual.lng - latlng.lng) < 1e-6) campo.value = texto(name);
 }
 function pointOf(prefix) {
   const lat = Number($(`#${prefix}Lat`).value), lng = Number($(`#${prefix}Lng`).value);
@@ -1301,7 +1331,17 @@ $('#vehicleForm')?.addEventListener('submit', async e => {
   finally { setBusy(btn, false); }
 });
 els.routeTypeSelect.addEventListener('change', updateConnectionField);
-els.publishDirection.addEventListener('change', applyDirectionDefaults);
+els.publishDirection.addEventListener('change', () => {
+  applyDirectionDefaults();
+  // Elegir el sentido a mano también deja la UTP en el extremo que corresponde
+  const dir = els.publishDirection.value;
+  if (dir === 'from_utp' && nearUtp(pointOf('destination'))) { clearPoint('destination'); els.publishDestination.value = ''; }
+  if (dir === 'to_utp' && nearUtp(pointOf('origin'))) { clearPoint('origin'); clearPoint('pickup'); els.publishOrigin.value = ''; els.publishPickup.value = ''; }
+  if (els.publishDirection.value === 'from_utp' && !$('#originLat').value) { placeUtpAs('origin'); state.explicitMode = false; setPublishMode('destination'); }
+  else if (els.publishDirection.value === 'to_utp' && !$('#destinationLat').value) { placeUtpAs('destination'); setGeoStatus('Destino: la UTP. Marca tu origen en el mapa o pulsa "Usar mi ubicación".'); }
+  syncDirection();
+});
+$('#atUtpBtn')?.addEventListener('click', () => { els.publishDirection.value = 'from_utp'; els.publishDirection.dispatchEvent(new Event('change')); });
 $$('[data-close]').forEach(btn => btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.close()));
 
 els.authForm.addEventListener('submit', async e => {
@@ -1386,7 +1426,7 @@ els.placeSearchBtn.addEventListener('click', searchPlace);
 els.placeSearchInput.addEventListener('keydown', event => {
   if (event.key === 'Enter') { event.preventDefault(); searchPlace(); }
 });
-$$('.map-mode-btn').forEach(button => button.addEventListener('click', () => setPublishMode(button.dataset.mapMode)));
+$$('.map-mode-btn').forEach(button => button.addEventListener('click', () => { state.explicitMode = true; setPublishMode(button.dataset.mapMode); }));
 els.publishModal.addEventListener('close', () => { state.publishMap?.invalidateSize(); });
 
 els.ecoLabRange.addEventListener('input', () => updateEcoLab(Number(els.ecoLabRange.value), false));
