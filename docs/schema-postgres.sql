@@ -226,3 +226,28 @@ SELECT DISTINCT ON (driver_id) driver_id, LEFT(vehicle, 60), LEFT(color, 30), UP
 FROM rides WHERE char_length(CASE WHEN plate_full <> '' THEN plate_full ELSE plate_last4 END) >= 4
 ORDER BY driver_id, created_at DESC
 ON CONFLICT (user_id) DO NOTHING;
+
+-- Ritmo: grupos de raite recurrentes (hábito semanal confirmado por el estudiante).
+CREATE TABLE IF NOT EXISTS ritmo_grupos (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  origin VARCHAR(100) NOT NULL,
+  direction VARCHAR(20) NOT NULL CHECK (direction IN ('to_utp','from_utp')),
+  time VARCHAR(5) NOT NULL,
+  days SMALLINT[] NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','ended')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_ritmo_grupos_user ON ritmo_grupos(user_id, status);
+CREATE TABLE IF NOT EXISTS ritmo_reservas (
+  grupo_id BIGINT NOT NULL REFERENCES ritmo_grupos(id) ON DELETE CASCADE,
+  ride_id BIGINT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+  PRIMARY KEY (grupo_id, ride_id)
+);
+CREATE TABLE IF NOT EXISTS ritmo_ausencias (
+  grupo_id BIGINT NOT NULL REFERENCES ritmo_grupos(id) ON DELETE CASCADE,
+  fecha DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (grupo_id, fecha)
+);

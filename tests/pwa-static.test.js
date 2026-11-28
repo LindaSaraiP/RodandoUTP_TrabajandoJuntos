@@ -27,6 +27,11 @@ test('service worker precachea la app 7.1 y excluye toda API privada', () => {
   assert.match(sw, /PRIVATE_PATH_PREFIXES = \['\/api\/', '\/auth\/'\]/);
 });
 
+test('Ritmo está en la interfaz y en el service worker', () => {
+  assert.match(read('public/index.html'), /id="ritmo"/);
+  assert.match(read('public/service-worker.js'), /\/js\/ritmo\.js\?v=7\.2\.0/);
+});
+
 test('una sola interfaz carga todos los módulos integrados', () => {
   const html = read('public/index.html');
   assert.match(html, /id="seguimiento"/);
