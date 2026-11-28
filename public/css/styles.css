@@ -569,3 +569,8 @@ body { overflow-x: clip; }
   .eco-world-elements span{font-size:.7rem}
   .eco-lab-actions .pill-btn{width:100%}
 }
+
+.vehicle-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid #cee3d2; border-radius: 14px; background: #f6fbf6; }
+.vehicle-summary span { color: #42644e; font-size: .78rem; font-weight: 800; }
+.vehicle-summary b { color: #163d27; flex: 1 1 auto; }
+#publishDirection:disabled { background: #eef5ef; color: #42644e; cursor: not-allowed; }
