@@ -35,7 +35,7 @@ Resultado automatizado sin base: **30/30 pruebas aprobadas, 1 omitida por falta 
 - Una sola interfaz/manifest y ausencia de historial GPS.
 - Presencia del bloqueo `FOR UPDATE` para aceptación concurrente.
 - Token de 32 bytes almacenado solo como SHA-256; cabecera `Device` sin cookie ni CSRF.
-- Rechazo de coordenadas fuera de rango y de precisión GPS mayor a 100 m.
+- Rechazo de coordenadas fuera de rango y de precisión GPS mayor a 1000 m.
 - Migraciones `008` y `009` idempotentes, sin `DROP`, con `UNIQUE (ride_id, user_id, code)`.
 - Service Worker conserva `rodando-live-v1` y sigue excluyendo `/api/`.
 - Planes de $39 y $99, vista sin datos sensibles, recibo "pago simulado", creación atómica, rechazo de membresía duplicada y recibo sin caché.

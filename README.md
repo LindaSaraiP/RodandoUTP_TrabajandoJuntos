@@ -155,7 +155,7 @@ En Render u otro proveedor Node:
 - Contraseñas con `scrypt`, SQL parametrizado, CSRF y rate limits.
 - Reservas y aceptación en vivo bloquean la fila `rides` con `FOR UPDATE`.
 - GPS visible únicamente al conductor, administración y pasajeros confirmados.
-- Posiciones con más de 100 m de imprecisión se rechazan; una lectura caduca a los 90 s.
+- Posiciones con más de 1000 m de imprecisión se rechazan (dentro de edificios el navegador entrega lecturas aproximadas de cientos de metros); una lectura caduca a los 90 s.
 - El Service Worker no intercepta `/api/` y no guarda datos autenticados ni respuestas de ubicación.
 - Excepción de privacidad documentada: solo en el propio dispositivo, la PWA guarda en Cache Storage `rodando-live-v1` una única lectura `{rideId, lat, lng, etaMinutes, proximity, updatedAt}` para participantes autorizados. Esa caché no se envía al servidor ni se comparte; se borra al finalizar el viaje, al cerrar sesión y al perder el permiso. Sin red se muestra con el aviso "Dato sin actualizar · última señal hace X".
 - El token de un dispositivo IoT se muestra una sola vez; en PostgreSQL solo existe su SHA-256. Revocarlo o finalizar el viaje lo inutiliza de inmediato.
